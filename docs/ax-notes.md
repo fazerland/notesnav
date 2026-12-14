@@ -89,3 +89,5 @@ Setting `AXSelectedRows` on the list or sidebar changes the highlighted row, but
 - A top-level folder's container is its account; a nested folder's container is its parent folder.
 - `show folder id "…"` selects the folder in the sidebar and expands its parents (67 → 75 rows). Focus stays where it was. The Accessibility fallback from the spec is not needed.
 - Running osascript from a terminal asks for Automation for that terminal; NotesNav.app asks for itself (`NSAppleEventsUsageDescription` in Info.plist).
+- Folder switcher panel (non-activating NSPanel that can become key): typing reaches its search field while Notes stays frontmost. Verified by hand on macOS 27.2.1.
+- With the panel open, the pane border stays visible (Notes keeps focus and frontmost status). Return opens the folder, and j/k work in its note list straight away. Verified by hand on macOS 27.2.1.
