@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+dist/
+*.zip
+.DS_Store
+# Original build brief; kept local.
+NoteNav-MVP-build-brief.md
