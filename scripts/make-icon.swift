@@ -5,6 +5,8 @@ import AppKit
 
 let notesApp = "/System/Applications/Notes.app"
 let size: CGFloat = 1024
+/// Opacity of the V over the Notes icon.
+let vOpacity: CGFloat = 0.7
 
 /// Draws the Notes icon with the badge into a size x size bitmap.
 func render(_ px: CGFloat) -> NSBitmapImageRep {
@@ -19,40 +21,65 @@ func render(_ px: CGFloat) -> NSBitmapImageRep {
     base.size = NSSize(width: px, height: px)
     base.draw(in: NSRect(x: 0, y: 0, width: px, height: px))
 
-    // Vim-style badge: green diamond with a dark rim, bottom right.
-    let c = NSPoint(x: 720 * s, y: 270 * s), r = 230 * s
-    let diamond = NSBezierPath()
-    diamond.move(to: NSPoint(x: c.x, y: c.y + r))
-    diamond.line(to: NSPoint(x: c.x + r, y: c.y))
-    diamond.line(to: NSPoint(x: c.x, y: c.y - r))
-    diamond.line(to: NSPoint(x: c.x - r, y: c.y))
-    diamond.close()
+    // The "V" from the Vim logo, without the diamond: grey slab-serif V, heavy black outline, dark 3-D edge.
+    // Outline traced in the logo's own coordinates (y down, V spans x 55-425, y 25-375), placed on the left, drawn semi-transparent so the notepad shows through.
+    let traced: [(CGFloat, CGFloat)] = [
+        (55, 25), (195, 25), (195, 70), (165, 70), (165, 228),   // left serif, left arm's inner edge
+        (295, 70), (275, 70), (275, 25), (425, 25), (425, 70),   // right arm's inner edge, right serif
+        (395, 70), (160, 375), (90, 375), (90, 70), (55, 70),    // right arm's outer edge, bottom, left arm
+    ]
+    let w: CGFloat = 480 * s, h = w * 350 / 370
+    let origin = NSPoint(x: 150 * s, y: 160 * s)  // left side, inside the icon's rounded square
+    func map(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+        NSPoint(x: origin.x + (x - 55) / 370 * w, y: origin.y + (375 - y) / 350 * h)
+    }
+    func vPath(dx: CGFloat = 0, dy: CGFloat = 0) -> NSBezierPath {
+        let p = NSBezierPath()
+        for (i, (x, y)) in traced.enumerated() {
+            let q = map(x, y)
+            if i == 0 { p.move(to: NSPoint(x: q.x + dx, y: q.y + dy)) } else { p.line(to: NSPoint(x: q.x + dx, y: q.y + dy)) }
+        }
+        p.close()
+        p.lineJoinStyle = .miter
+        return p
+    }
+    // Draw the whole V into one transparency layer, so its parts fade together instead of showing through each other.
+    let cg = NSGraphicsContext.current!.cgContext
+    cg.saveGState()
+    cg.setAlpha(vOpacity)
+    cg.beginTransparencyLayer(auxiliaryInfo: nil)
+    // Soft drop shadow so the V lifts off the paper.
     let shadow = NSShadow()
     shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
-    shadow.shadowBlurRadius = 18 * s
-    shadow.shadowOffset = NSSize(width: 0, height: -8 * s)
+    shadow.shadowBlurRadius = 24 * s
+    shadow.shadowOffset = NSSize(width: 0, height: -12 * s)
     NSGraphicsContext.saveGraphicsState()
     shadow.set()
-    NSColor(srgbRed: 0.004, green: 0.596, blue: 0.2, alpha: 1).setFill()  // Vim green #019833
-    diamond.fill()
+    let extrusion = vPath(dx: 14 * s, dy: -14 * s)  // the logo's dark edge, down and to the right
+    NSColor.black.setFill()
+    extrusion.fill()
     NSGraphicsContext.restoreGraphicsState()
-    diamond.lineWidth = 22 * s
-    NSColor(srgbRed: 0.0, green: 0.33, blue: 0.1, alpha: 1).setStroke()
-    diamond.stroke()
-
-    // The V: two slanted strokes meeting at the bottom.
-    let v = NSBezierPath()
-    v.move(to: NSPoint(x: c.x - 105 * s, y: c.y + 110 * s))
-    v.line(to: NSPoint(x: c.x, y: c.y - 115 * s))
-    v.line(to: NSPoint(x: c.x + 105 * s, y: c.y + 110 * s))
-    v.lineCapStyle = .round
-    v.lineJoinStyle = .round
-    v.lineWidth = 78 * s
-    NSColor(srgbRed: 0.0, green: 0.25, blue: 0.08, alpha: 1).setStroke()
-    v.stroke()
-    v.lineWidth = 52 * s
+    extrusion.lineWidth = 24 * s
+    NSColor.black.setStroke()
+    extrusion.stroke()
+    let face = vPath()
+    NSColor(white: 0.36, alpha: 1).setFill()       // dark grey bevel shows between face and extrusion
+    vPath(dx: 6 * s, dy: -6 * s).fill()
+    NSColor(white: 0.8, alpha: 1).setFill()        // logo grey #cccccc
+    face.fill()
+    face.lineWidth = 24 * s
+    NSColor.black.setStroke()
+    face.stroke()
+    // The logo's white highlight along the inner edge of the right arm.
+    let shine = NSBezierPath()
+    shine.move(to: map(197, 210))
+    shine.line(to: map(298, 86))
+    shine.lineWidth = 7 * s
+    shine.lineCapStyle = .round
     NSColor.white.setStroke()
-    v.stroke()
+    shine.stroke()
+    cg.endTransparencyLayer()
+    cg.restoreGState()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep
