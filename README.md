@@ -20,14 +20,19 @@ NotesNav depends on how the Notes window is built, which Apple can change in any
 
 1. Download **NotesNav.zip** from the [latest release](https://github.com/fazerland/notesnav/releases/latest).
 2. Double-click the zip to unpack it, then drag **NotesNav.app** into your **Applications** folder.
-3. Open NotesNav. macOS blocks it the first time, because NotesNav isn't notarized by Apple.
-4. Open **System Settings → Privacy & Security**, scroll down to the message about NotesNav, and click **Open Anyway**. Confirm once more.
-5. When macOS asks for **Accessibility**, open the settings, turn **NotesNav** on, and return to Notes. NotesNav starts as soon as it has the permission. A keyboard icon appears in the menu bar.
-6. The first time you press **Cmd-K** in Notes, macOS asks whether NotesNav may control Notes. Click **Allow**. The folder switcher needs this to read your folder list.
+3. Open **Terminal** and run this command. It removes the download quarantine flag from NotesNav and then opens the app:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/NotesNav.app && open /Applications/NotesNav.app
+   ```
+
+   You need this step because NotesNav isn't notarized by Apple. Without it, macOS shows **"NotesNav" Not Opened** and offers only *Done* and *Move to Bin*. On macOS 27, **Open Anyway** in Privacy & Security doesn't help: it shows the same dialog again. The command skips Gatekeeper's check for NotesNav only. Run it only on a copy you downloaded from this repository.
+4. When macOS asks for **Accessibility**, open the settings, turn **NotesNav** on, and return to Notes. NotesNav starts as soon as it has the permission. A keyboard icon appears in the menu bar.
+5. The first time you press **Cmd-K** in Notes, macOS asks whether NotesNav may control Notes. Click **Allow**. The folder switcher needs this to read your folder list.
 
 NotesNav doesn't need Input Monitoring.
 
-**Updating:** quit NotesNav, replace the app in Applications, and open it again. macOS links the Accessibility permission to the exact app build. After an update, remove NotesNav from the Accessibility list with the − button, then turn it on again.
+**Updating:** quit NotesNav, replace the app in Applications, and run the command from step 3 again. macOS links the Accessibility permission to the exact app build. After an update, remove NotesNav from the Accessibility list with the − button, then turn it on again.
 
 ## How it works
 
