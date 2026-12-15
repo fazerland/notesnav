@@ -38,11 +38,16 @@ These are built and pass `selftest`, but no one has tested them by hand yet:
 - **Input methods:** Esc passes through whenever an input method is selected, not only while composing.
 - **Switcher order:** it sorts by name, which doesn't match a custom sidebar order. Reminders' list groups don't appear, because AppleScript doesn't expose them.
 - **Hints** label at most 196 visible rows.
+- **Hint clicks and overlapping windows:** a hint pick clicks the row's position on screen. A window of another app floating over that position gets the click. A check of the topmost window was left out, because it would refuse clicks for people who run screen-wide overlay tools.
+- **Delete after Esc:** Delete is held back in the list after Esc until a navigation key. A mouse click on a row doesn't release it yet.
+- **Focus on the window:** Reminders was once seen with focus on the window itself (`role=AXWindow`), where NotesNav passes every key. Not reproduced. If it comes back, let `1` / `2` work from there.
 - **Stability:** Notes once stopped answering Accessibility calls (`AX error -25204`) until it was relaunched. The cause is unknown. Watch whether it comes back after fast key runs.
 
 ## Distribution
 
-- **Notarization:** downloads need the `xattr` step, because the app isn't notarized. A paid Apple Developer ID would remove it. `build-app.sh` already picks a valid identity, so then add `notarytool` submission and stapling.
+- **Notarization:** downloads need the `xattr` step, because the app isn't notarized. A paid Apple Developer ID would remove it. Pass it to `build-app.sh` as `SIGN_IDENTITY`, then add `notarytool` submission and stapling.
+- **Download check:** the README's install command checks the signing certificate, and each release lists the zip's SHA-256. Neither helps if the GitHub account is compromised; only notarization does.
+- **Signing key backup:** export "NotesNav Local Signing" as a `.p12` and keep it off this Mac (steps in docs/architecture.md).
 - **Signing key risk (accepted):** any local process that can use the "NotesNav Local Signing" key through `codesign` could sign a binary that inherits NotesNav's permissions.
 
 ## Ideas from the original brief (deliberately not built)

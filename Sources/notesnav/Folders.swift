@@ -114,11 +114,16 @@ enum FolderSource {
             let result: Result<String, Failure>
             do {
                 try p.run()
+                // A busy app, or one showing a dialog, can hold osascript for minutes; each Cmd-K would add another.
+                // 30 s leaves time to answer the first-run Automation prompt.
+                DispatchQueue.global().asyncAfter(deadline: .now() + 30) { if p.isRunning { p.terminate() } }
                 let data = out.fileHandleForReading.readDataToEndOfFile()
                 let errText = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 p.waitUntilExit()
                 if p.terminationStatus == 0 {
                     result = .success(String(decoding: data, as: UTF8.self))
+                } else if p.terminationReason == .uncaughtSignal {
+                    result = .failure(.other("the app did not answer in time"))
                 } else if errText.contains("-1743") {
                     result = .failure(.notAuthorized)
                 } else {

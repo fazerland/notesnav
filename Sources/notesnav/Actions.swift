@@ -63,7 +63,8 @@ enum Actions {
         case .firstSearchResult:
             focus(.list, app: app, profile: profile, retries: 0)
             // Opt-Up lets the app skip section headers; the delay lets the focus change land first.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { Synth.key(KeyCode.up, flags: .maskAlternate) }
+            // Dropped unless the app is still in front and focus did reach the list: the key goes to whatever has focus.
+            later(0.05, app: app, profile: profile, expectFocusIn: .list) { Synth.key(KeyCode.up, flags: .maskAlternate) }
         case .editItem: editSelectedItem(app: app, profile: profile)
         case .toggleCompleted: toggleCompleted(app: app, profile: profile)
         case .toggleFlag: pressMenuItem(app: app, MenuShortcut(char: "F", modifiers: 1))  // Edit > Flag, Shift-Cmd-F
@@ -124,7 +125,13 @@ enum Actions {
         // Fast repeats (J J J): one return to the list, after the last press. A return left over from an
         // earlier press must not fire between this press's focus change and its key.
         let inSidebar = AX.element(app, kAXFocusedUIElementAttribute).map { CFEqual($0, sidebar) } ?? false
-        if !inSidebar { AX.set(sidebar, kAXFocusedAttribute, kCFBooleanTrue) }
+        if !inSidebar {
+            AX.set(sidebar, kAXFocusedAttribute, kCFBooleanTrue)
+            // The arrow goes to whatever has focus; without the sidebar it would move the item selection instead.
+            guard AX.element(app, kAXFocusedUIElementAttribute).map({ CFEqual($0, sidebar) }) == true else {
+                Log.v("sidebar move: focus did not reach the sidebar"); return
+            }
+        }
         Synth.key(key, flags: flags)
         scheduleReturnToList(app: app, profile: profile, after: 0.3, tries: 5)
     }
@@ -186,7 +193,7 @@ enum Actions {
         guard let list = Panes.locate(app: app, profile: profile)?.elements[.list] else { return }
         let focusedRow = AX.element(app, kAXFocusedUIElementAttribute).flatMap { AX.ancestor($0, role: kAXRowRole, depth: 6) }
         guard let row = focusedRow ?? (AX.attr(list, kAXSelectedRowsAttribute) as? [AXUIElement])?.first,
-              let circle = AX.descendant(row, role: "AXUnknown", depth: 4) ?? AX.descendant(row, role: kAXCheckBoxRole, depth: 4)
+              let circle = completionCircle(in: row)
         else { Log.v("complete: no reminder or circle found"); return }
         if AXUIElementPerformAction(circle, kAXPressAction as CFString) == .success { Log.v("complete: pressed"); return }
         // Fallback click only when the circle is on screen inside the list, never at a scrolled-away position.
@@ -196,6 +203,16 @@ enum Actions {
         }
         Synth.click(at: CGPoint(x: f.midX, y: f.midY))
         Log.v("complete: clicked")
+    }
+
+    /// A reminder row's completion circle, only in the measured layout (docs/ax-notes.md): the cell group
+    /// TTRMRemindersListCellView, and in it the AXUnknown (or checkbox) that comes before the title field.
+    /// Any other layout returns nil, so an unknown macOS version presses nothing rather than the wrong control.
+    private static func completionCircle(in row: AXUIElement) -> AXUIElement? {
+        guard let cell = AX.descendant(row, role: kAXGroupRole, depth: 3),
+              AX.string(cell, kAXIdentifierAttribute) == "TTRMRemindersListCellView" else { return nil }
+        let beforeTitle = AX.children(cell).prefix { AX.role($0) != kAXTextFieldRole }
+        return beforeTitle.first { ["AXUnknown", kAXCheckBoxRole].contains(AX.role($0) ?? "") }
     }
 
     /// Clicks the selected row when it is visible; clicking it keeps the selection.

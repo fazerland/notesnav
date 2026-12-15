@@ -5,8 +5,23 @@ import ApplicationServices
 /// the row, because setting AXSelectedRows does not make the app load the item (docs/ax-notes.md).
 struct HintTarget {
     let pane: Pane
-    let click: CGPoint   // AX coordinates (global, top-left origin)
+    /// The row or button the label stands for. The click point is read from it at pick time, not stored:
+    /// the list may have scrolled since the labels were drawn.
+    let element: AXUIElement
+    /// Click the left margin instead of the centre (AppProfile.hintClickAtLeft).
+    let atLeft: Bool
     let label: CGPoint   // top-left of the label, AX coordinates
+
+    /// The element's frame as it is now, clipped to its pane (`area`, AX coordinates); nil when it is out of view.
+    func visibleFrame(in area: CGRect) -> CGRect? {
+        guard let v = AX.frame(element)?.intersection(area), !v.isNull, v.height >= 10 else { return nil }
+        return v
+    }
+
+    /// Where to click now (AX coordinates), or nil when the element has left the visible pane.
+    func clickPoint(in area: CGRect) -> CGPoint? {
+        visibleFrame(in: area).map { CGPoint(x: atLeft ? $0.minX + 6 : $0.midX, y: $0.midY) }
+    }
 }
 
 /// Vimium's default hint characters, home row first.
@@ -30,18 +45,15 @@ func hintTargets(panes: Panes, profile: AppProfile) -> [HintTarget] {
         for row in rows {
             if pane == .sidebar, profile.sidebarHasButtonGrid, let grid = AX.descendant(row, role: "AXGrid", depth: 3) {
                 for b in AX.children(grid) where AX.role(b) == kAXButtonRole {
-                    guard let f = AX.frame(b)?.intersection(area), !f.isNull, f.height >= 10 else { continue }
-                    out.append(HintTarget(pane: pane, click: CGPoint(x: f.midX, y: f.midY),
-                                          label: CGPoint(x: f.minX + 4, y: f.minY + 4)))
+                    let t = HintTarget(pane: pane, element: b, atLeft: false, label: .zero)
+                    guard let f = t.visibleFrame(in: area) else { continue }
+                    out.append(HintTarget(pane: pane, element: b, atLeft: false, label: CGPoint(x: f.minX + 4, y: f.minY + 4)))
                 }
                 continue
             }
-            guard let r = AX.frame(row) else { continue }
-            let v = r.intersection(area)
-            guard !v.isNull, v.height >= 10 else { continue }
-            let x = profile.hintClickAtLeft ? v.minX + 6 : v.midX
-            out.append(HintTarget(pane: pane, click: CGPoint(x: x, y: v.midY),
-                                  label: CGPoint(x: v.minX + 6, y: v.midY - 9)))
+            let t = HintTarget(pane: pane, element: row, atLeft: profile.hintClickAtLeft, label: .zero)
+            guard let v = t.visibleFrame(in: area) else { continue }
+            out.append(HintTarget(pane: pane, element: row, atLeft: t.atLeft, label: CGPoint(x: v.minX + 6, y: v.midY - 9)))
         }
     }
     return out

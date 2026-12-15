@@ -11,8 +11,8 @@ func axdump(depth: Int, profile: AppProfile) -> Int32 {
         FileHandle.standardError.write(Data("\(profile.name) is not running.\n".utf8))
         return 1
     }
-    if let f = AX.attr(app, kAXFocusedUIElementAttribute) {
-        print("# focused element: \(describe(f as! AXUIElement))")
+    if let f = AX.element(app, kAXFocusedUIElementAttribute) {
+        print("# focused element: \(describe(f))")
     }
     for w in AX.children(app) { walk(w, 0, depth) }
     return 0

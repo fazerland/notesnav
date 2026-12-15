@@ -20,13 +20,16 @@ NotesNav depends on how the Notes and Reminders windows are built, which Apple c
 
 1. Download **NotesNav.zip** from the [latest release](https://github.com/fazerland/notesnav/releases/latest).
 2. Double-click the zip to unpack it, then drag **NotesNav.app** into your **Applications** folder.
-3. Open **Terminal** and run this command. It removes the download quarantine flag from NotesNav and then opens the app:
+3. Open **Terminal** and run this command. It checks that the app is signed with NotesNav's certificate, removes the download quarantine flag, and then opens the app:
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/NotesNav.app && open /Applications/NotesNav.app
+   codesign --verify --strict -R='identifier "dev.notesnav.NotesNav" and certificate leaf = H"95900ba83203a3fee4aafb81889694749d4e2a10"' /Applications/NotesNav.app \
+     && xattr -dr com.apple.quarantine /Applications/NotesNav.app && open /Applications/NotesNav.app
    ```
 
-   You need this step because NotesNav isn't notarized by Apple. Without it, macOS shows **"NotesNav" Not Opened** and offers only *Done* and *Move to Bin*. On macOS 27, **Open Anyway** in Privacy & Security doesn't help: it shows the same dialog again. The command skips Gatekeeper's check for NotesNav only. Run it only on a copy you downloaded from this repository.
+   You need this step because NotesNav isn't notarized by Apple. Without it, macOS shows **"NotesNav" Not Opened** and offers only *Done* and *Move to Bin*. On macOS 27, **Open Anyway** in Privacy & Security doesn't help: it shows the same dialog again. The command skips Gatekeeper's check for NotesNav only. If it prints `code failed to satisfy specified code requirement(s)`, the app was not signed by this project: delete it and don't open it.
+
+   Each release from 0.2.2 on also lists the SHA-256 of `NotesNav.zip` in its notes. To compare, run `shasum -a 256 ~/Downloads/NotesNav.zip`. Both checks catch a damaged or swapped download. They can't protect you if this GitHub account itself is compromised, because the zip, the hash and this page all live here.
 4. When macOS asks for **Accessibility**, open the settings, turn **NotesNav** on, and return to Notes or Reminders. NotesNav starts as soon as it has the permission. A keyboard icon appears in the menu bar.
 5. The first time you press **Cmd-K** in Notes, and again in Reminders, macOS asks whether NotesNav may control that app. Click **Allow**. The switcher needs this to read your folders or lists.
 
@@ -82,7 +85,7 @@ While you edit a reminder, every key goes to Reminders, including Esc, which end
 
 All shortcuts are also listed in the menu-bar icon → **Keyboard Shortcuts…**.
 
-NotesNav matches keys by the character they type, so they work on any keyboard layout, including German. Caps Lock doesn't count: only Shift makes `J`, `K` or `G`. Keys with Cmd held go to the app, except Cmd-K and, in Reminders, Cmd-Return. In the sidebar and list, other letter keys do nothing. That stops the app from jumping to an item when you mistype a key. If you hold a key down, only movement repeats. Holding `x`, `ff` or Cmd-Return changes a reminder exactly once.
+NotesNav matches keys by the character they type, so they work on any keyboard layout, including German. Caps Lock doesn't count: only Shift makes `J`, `K` or `G`. Keys with Cmd held go to the app, except Cmd-K and, in Reminders, Cmd-Return. In the sidebar and list, other letter keys do nothing. That stops the app from jumping to an item when you mistype a key. Right after Esc takes you out of a note, a reminder or the search field, Delete does nothing either, so a Backspace meant for a typo can't delete the selected item. Delete works again once you press a navigation key such as `j` or an arrow. If you hold a key down, only movement repeats. Holding `x`, `ff` or Cmd-Return changes a reminder exactly once.
 
 ### Letter hints (`f`)
 

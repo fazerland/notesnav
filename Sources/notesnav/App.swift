@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Started key sequence, e.g. "g" waiting for the second "g".
     private var pending = ""
     private var pendingSince = Date.distantPast
+    /// Set by Esc out of a note, a reminder or the search field; while set, Delete in the list is swallowed.
+    private var deleteGuard = false
     /// Set only while a supported, enabled app (Notes or Reminders) is frontmost.
     private var target: (app: AXUIElement, profile: AppProfile)?
     private var targetPID: pid_t?
@@ -192,6 +194,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let inText = { if case .typing = state { return true }; return state == .searching }()
         if inText, d != .pass, Self.inputMethodSelected() { d = .pass }
 
+        // Esc out of text lands in the list, where Delete would delete the selected item instead of a typo.
+        // Hold Delete back until a deliberate key (anything but a swallowed letter) shows the user is navigating.
+        if deleteGuard, case .navigating = state, char == "\u{7f}" || char == "\u{F728}" {  // Delete, forward delete
+            Log.v("delete held back after Esc")
+            return true
+        }
+        if char == esc, inText { deleteGuard = true } else if d != .swallow { deleteGuard = false }
+
         // Only log the character while navigating; in a text field it would be note or reminder content.
         let shown = { if case .navigating = state { return char.debugDescription } else { return "<redacted>" } }()
         Log.v("key=\(shown) role=\(role ?? "?") state=\(state) -> \(d)")
@@ -283,7 +293,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cancelHints()
             Log.v("hints: picked \(t.pane)")
             DispatchQueue.main.async {
-                Synth.click(at: t.click)
+                // Read the click point now: a scroll since the labels were drawn moves the row, or hides it.
+                guard let area = Panes.locate(app: app, profile: profile)?.scrollAreas[t.pane].flatMap(AX.frame),
+                      let p = t.clickPoint(in: area) else { Log.v("hints: target no longer visible, no click"); return }
+                Synth.click(at: p)
                 // Once the app has loaded the pick: a note opens for typing (Notes);
                 // a folder or list goes straight to its items.
                 // Dropped if the user did anything meanwhile, or the click didn't land in the picked pane.

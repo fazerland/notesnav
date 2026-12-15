@@ -33,8 +33,7 @@ enum AX {
     static func children(_ el: AXUIElement) -> [AXUIElement] { (attr(el, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
     /// The element's AXParent.
     static func parent(_ el: AXUIElement) -> AXUIElement? {
-        guard let p = attr(el, kAXParentAttribute) else { return nil }
-        return (p as! AXUIElement)
+        element(el, kAXParentAttribute)
     }
 
     /// Reads an attribute that holds another element, such as AXFocusedUIElement. Checks the type before casting.
@@ -74,7 +73,8 @@ enum AX {
 
     /// Position and size in AX coordinates: global, top-left origin of the primary screen.
     static func frame(_ el: AXUIElement) -> CGRect? {
-        guard let p = attr(el, kAXPositionAttribute), let s = attr(el, kAXSizeAttribute) else { return nil }
+        guard let p = attr(el, kAXPositionAttribute), let s = attr(el, kAXSizeAttribute),
+              CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
         var pt = CGPoint.zero, sz = CGSize.zero
         guard AXValueGetValue(p as! AXValue, .cgPoint, &pt), AXValueGetValue(s as! AXValue, .cgSize, &sz) else { return nil }
         return CGRect(origin: pt, size: sz)

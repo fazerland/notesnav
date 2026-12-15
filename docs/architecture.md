@@ -138,8 +138,11 @@ To publish a release, bump `VERSION` in `build-app.sh`, then:
 ```sh
 scripts/build-app.sh
 ditto -c -k --keepParent dist/NotesNav.app NotesNav.zip
-gh release create v<version> NotesNav.zip --title "NotesNav <version>" --notes "…"
+shasum -a 256 NotesNav.zip           # put this hash in the release notes; the README tells users to compare it
+gh release create v<version> NotesNav.zip --title "NotesNav <version>" --notes "… SHA-256 of NotesNav.zip: <hash>"
 ```
+
+The README's install command pins the signing certificate (`certificate leaf = H"…"`). If the certificate ever changes, update that hash in the README in the same release.
 
 The asset is always called `NotesNav.zip`, so `releases/latest/download/NotesNav.zip` stays a stable link.
 
@@ -147,5 +150,6 @@ The asset is always called `NotesNav.zip`, so `releases/latest/download/NotesNav
 
 - **Accessibility** is needed for the event tap and for reading and focusing the apps. Input Monitoring is not needed.
 - **Automation** (Apple events to Notes and to Reminders, granted per app) is needed for the switcher. `NSAppleEventsUsageDescription` in Info.plist explains it; with the hardened runtime, the build adds the `com.apple.security.automation.apple-events` entitlement.
-- macOS ties both grants to the code signature's designated requirement. `build-app.sh` prefers the self-signed **NotesNav Local Signing** identity (made by `make-signing-identity.sh`; untrusted, which `codesign` accepts), then any valid identity, then ad hoc. With a stable identity the requirement is `identifier "dev.notesnav.NotesNav" and certificate leaf = H"…"`, which stays the same across rebuilds and releases. Releases from 0.2.0 on are signed with it.
-- Accepted risk: any local process that can use that keychain key through `codesign` can sign a binary that inherits NotesNav's grants.
+- macOS ties both grants to the code signature's designated requirement. `build-app.sh` prefers the self-signed **NotesNav Local Signing** identity (made by `make-signing-identity.sh`; untrusted, which `codesign` accepts), then the identity named in the `SIGN_IDENTITY` environment variable, then ad hoc. It never picks another keychain identity by itself. With a stable identity the requirement is `identifier "dev.notesnav.NotesNav" and certificate leaf = H"…"`, which stays the same across rebuilds and releases. Releases from 0.2.0 on are signed with it.
+- **Back up the identity.** Releases are signed with it, so it exists once: lose the keychain and the next release has a new certificate, every user must grant Accessibility again, and the hash pinned in the README's install command changes. To back it up, open Keychain Access → login → My Certificates, right-click **NotesNav Local Signing** → Export, save as `.p12` with a strong passphrase, and keep the file and passphrase in a password manager, not on this Mac only. (`security export -t identities` is not used: it would export every identity in the keychain.) To restore on a new Mac: `security import NotesNav-signing.p12 -k ~/Library/Keychains/login.keychain-db -T /usr/bin/codesign`, which asks for the passphrase.
+- Accepted risk: any local process that can use that keychain key through `codesign` can sign a binary that inherits NotesNav's grants. Since the same key signs the public releases, this also covers a binary that keeps users' grants; accepted again on 2026-12-15 in favour of a prompt-free build loop.
