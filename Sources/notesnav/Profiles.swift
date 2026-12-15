@@ -54,6 +54,7 @@ func isEnabled(_ p: AppProfile) -> Bool {
     UserDefaults.standard.object(forKey: "enabled.\(p.key)") as? Bool ?? true
 }
 
+/// Switches NotesNav on or off for an app; kept in UserDefaults across launches.
 func setEnabled(_ p: AppProfile, _ on: Bool) {
     UserDefaults.standard.set(on, forKey: "enabled.\(p.key)")
 }

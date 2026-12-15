@@ -1,6 +1,6 @@
 # NotesNav architecture
 
-This is the developer guide: how NotesNav works, why it is built this way, and how to change it. For what NotesNav measured about the Notes and Reminders Accessibility trees, see [ax-notes.md](ax-notes.md).
+This is the developer guide: how NotesNav works, why it is built this way, and how to change it. For what NotesNav measured about the Notes and Reminders Accessibility trees, see [ax-notes.md](ax-notes.md). For what is planned or still open, see [roadmap.md](roadmap.md).
 
 ## The constraint everything follows from
 
@@ -125,7 +125,7 @@ Some actions need a second step after the app has reacted: focus the list after 
 swift build                          # debug build
 .build/debug/notesnav selftest       # pure-logic checks: state, keymaps, sequences, hints, ranking, panes
 .build/debug/notesnav --verbose      # run from the terminal (permissions belong to the terminal)
-swift scripts/make-icon.swift        # regenerate Resources/AppIcon.icns and docs/icon.png
+swift scripts/make-icon.swift        # regenerate the icon: Notes / Reminders / Mail slices + the Vim V
 scripts/make-signing-identity.sh     # once per Mac: stable local signing identity
 scripts/build-app.sh                 # release build: dist/NotesNav.app, universal, signed
 scripts/install.sh                   # build, replace /Applications/NotesNav.app, start it

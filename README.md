@@ -158,9 +158,10 @@ swift build
 
 - [Architecture](docs/architecture.md): how NotesNav works, the design decisions, and how to add a key, an app, or publish a release.
 - [Accessibility findings](docs/ax-notes.md): what NotesNav measured about the Notes and Reminders windows, and the design choices based on it.
+- [Roadmap and open items](docs/roadmap.md): Mail support, open decisions, known limits worth fixing, and what is still unverified.
 
 ## License and trademarks
 
 NotesNav is released under the [MIT License](LICENSE).
 
-Apple Notes and Apple Reminders are trademarks of Apple Inc. NotesNav is an independent project and is not affiliated with or endorsed by Apple. The app icon combines the Apple Notes icon with the "V" from the Vim logo.
+Apple Notes, Apple Reminders and Apple Mail are trademarks of Apple Inc. NotesNav is an independent project and is not affiliated with or endorsed by Apple. The app icon combines slices of the Apple Notes, Reminders and Mail icons with the "V" from the Vim logo.

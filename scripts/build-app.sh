@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 BUNDLE_ID="dev.notesnav.NotesNav"
-VERSION="0.2.0"
+VERSION="0.2.1"
 APP="dist/NotesNav.app"
 
 # Universal binary: Apple silicon and Intel. Deployment target macOS 14 (Package.swift).
