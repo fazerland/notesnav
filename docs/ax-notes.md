@@ -1,4 +1,4 @@
-# Notes Accessibility tree: findings (milestone 1)
+# Accessibility findings: Notes and Reminders
 
 Measured 2026-12-14 on macOS 27.2.1, Notes in three-pane list view, display 1920x1080.
 Collected with `notesnav axdump`; structure only, no titles or values.
@@ -91,3 +91,47 @@ Setting `AXSelectedRows` on the list or sidebar changes the highlighted row, but
 - Running osascript from a terminal asks for Automation for that terminal; NotesNav.app asks for itself (`NSAppleEventsUsageDescription` in Info.plist).
 - Folder switcher panel (non-activating NSPanel that can become key): typing reaches its search field while Notes stays frontmost. Verified by hand on macOS 27.2.1.
 - With the panel open, the pane border stays visible (Notes keeps focus and frontmost status). Return opens the folder, and j/k work in its note list straight away. Verified by hand on macOS 27.2.1.
+
+# Reminders (measured 2026-12-15, Reminders 7.0, macOS 27.2.1)
+
+## Main window
+
+```
+AXWindow subrole=AXStandardWindow
+  AXSplitGroup
+    AXScrollArea                         sidebar
+      AXOutline
+        AXRow > AXCell > AXGrid > AXButton ...   first row: smart lists (Today, Scheduled, All, Flagged…)
+        AXRow ...                                one row per list
+    AXSplitter
+    AXLayoutArea (id = the list's name: user content, axdump redacts it)
+      AXScrollArea                       reminders
+        AXOutline
+          AXRow > AXCell > AXCell id=TTRMRemindersListCompletedCellView   "n completed" header
+          AXRow (height 0)
+          AXRow > AXCell > AXGroup id=TTRMRemindersListCellView           one reminder:
+            AXUnknown                    completion circle (22x11)
+            AXTextField                  title, edited inline
+            AXButton, AXImage            info button, flag
+            AXStaticText ...             notes / due date
+    AXTextArea                           the list's title header (not in a scroll area; ignored)
+  AXToolbar
+    ... AXTextField subrole=AXSearchField
+```
+
+- Both panes are AXOutlines. The profile tells them apart by position: the reminders outline's scroll area sits inside the AXLayoutArea.
+- `AXFocused` reads true on every AXCell, so it says nothing about focus; `AXFocusedUIElement` on the app is reliable (the outline while navigating).
+- No editor pane: editing a reminder focuses the row's AXTextField. State `typing(.list)`; every key goes to Reminders, including Esc, which ends editing on its own.
+
+## Menu shortcuts (AXMenuItemCmdChar / modifiers)
+
+- New Reminder `N`/0 (Cmd-N), Search `F`/0 (Cmd-F), Hide Sidebar `S`/4 (Ctrl-Cmd-S, same as Notes).
+- Cmd-K is "This Weekend" (due date) and Opt-Cmd-K "Next Week". NotesNav's switcher takes over Cmd-K.
+- Mark as completed has no shortcut. NotesNav presses the row's AXUnknown completion circle, and clicks it if AXPress fails.
+- Some shortcut characters follow the keyboard layout (Indent shows `Ä` on a German layout), so menu items are matched only on N, F and S.
+
+## AppleScript
+
+- `name` and `id of every list of account` work: 9 lists in 1 account, about 0.7–0.9 s warm (Notes: 0.2 s).
+- Lists have no `container`, so the switcher shows only the account, no parent path. List groups are not exposed.
+- `show list id "…"` (tested with `show default list`) returns without error and switches the sidebar to that list.

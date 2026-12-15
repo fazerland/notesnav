@@ -1,10 +1,11 @@
 import CoreGraphics
 import Foundation
 
-/// The folder switcher's shortcut. Takes over Notes' own Cmd-K (Add Link); Add Link stays in the Edit menu.
+/// The switcher's shortcut. Takes over Cmd-K in both apps: Add Link in Notes, "This Weekend" in Reminders.
+/// Both stay reachable through the Edit menu.
 let folderSwitcherKey = (char: "k", flags: CGEventFlags.maskCommand)
 
-/// A Notes folder. Names live in memory only: never log them or write them to disk.
+/// A Notes folder or a Reminders list. Names live in memory only: never log them or write them to disk.
 struct Folder: Equatable {
     let id: String
     let name: String
@@ -74,37 +75,17 @@ func buildFolders(_ rows: [(id: String, parent: String, account: String, name: S
 
 // MARK: AppleScript source
 
-/// Reads folders from Notes and selects one, through Notes' AppleScript dictionary run by osascript.
+/// Reads folders or lists from the app and selects one, through its AppleScript dictionary run by osascript.
 enum FolderSource {
     /// Why a script failed. `notAuthorized` = the Automation permission is missing (error -1743).
     enum Failure: Error { case notAuthorized, other(String) }
 
     private static let rs = "\u{1e}", us = "\u{1f}"  // record / unit separators in the script output
 
-    /// Every folder of every account, including nested folders that are collapsed in the sidebar.
-    private static let listScript = """
-    set RS to character id 30
-    set US to character id 31
-    set out to ""
-    tell application "Notes"
-        repeat with a in accounts
-            set an to name of a
-            try
-                set fids to id of every folder of a
-                set fnames to name of every folder of a
-                set fparents to id of container of every folder of a
-                repeat with i from 1 to count of fids
-                    set out to out & (item i of fids) & US & (item i of fparents) & US & an & US & (item i of fnames) & RS
-                end repeat
-            end try
-        end repeat
-    end tell
-    return out
-    """
-
+    /// Every container (Notes folder or Reminders list) of every account, from the profile's list script.
     /// Runs off the main thread; `done` is called on the main queue.
-    static func load(_ done: @escaping (Result<[Folder], Failure>) -> Void) {
-        osascript(listScript, args: []) { result in
+    static func load(_ profile: AppProfile, _ done: @escaping (Result<[Folder], Failure>) -> Void) {
+        osascript(profile.listScript, args: []) { result in
             done(result.map { out in
                 let rows = out.components(separatedBy: rs).compactMap { rec -> (String, String, String, String)? in
                     let f = rec.components(separatedBy: us)
@@ -115,12 +96,10 @@ enum FolderSource {
         }
     }
 
-    /// Selects the folder in Notes' sidebar, expanding its parents (verified on macOS 27.2, docs/ax-notes.md).
-    static func show(id: String, _ done: @escaping (Result<Void, Failure>) -> Void) {
+    /// Selects the container in the app's sidebar. Notes expands the folder's parents (verified on macOS 27.2).
+    static func show(_ profile: AppProfile, id: String, _ done: @escaping (Result<Void, Failure>) -> Void) {
         // The id goes in as an argument, never spliced into the script text.
-        osascript("on run argv\ntell application \"Notes\" to show folder id (item 1 of argv)\nend run", args: [id]) {
-            done($0.map { _ in () })
-        }
+        osascript(profile.showScript, args: [id]) { done($0.map { _ in () }) }
     }
 
     /// Runs a script with arguments on a background queue and returns its stdout on the main queue.

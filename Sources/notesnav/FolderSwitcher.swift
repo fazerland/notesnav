@@ -1,13 +1,13 @@
 import AppKit
 import ApplicationServices
 
-/// Panel that can take key focus without activating NotesNav, so Notes stays the frontmost app.
+/// Panel that can take key focus without activating NotesNav, so Notes or Reminders stays the frontmost app.
 private final class KeyPanel: NSPanel {
     /// Borderless and non-activating panels refuse key status by default; the search field needs it.
     override var canBecomeKey: Bool { true }
 }
 
-/// Cmd-K palette: filter folders, Enter jumps to one.
+/// Cmd-K palette: filter Notes folders or Reminders lists, Enter jumps to one.
 final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
     private var panel: KeyPanel?
     private let field = NSTextField()
@@ -16,11 +16,14 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
     /// Local key monitor for arrows, Ctrl-N/P/J/K, Return and Esc while the panel is open.
     private var monitor: Any?
     private var app: AXUIElement?
-    /// Notes' focused element when the panel opened, restored on cancel.
+    private var profile = notesProfile
+    /// The app's focused element when the panel opened, restored on cancel.
     private var savedFocus: AXUIElement?
 
-    /// Cached folder list from the last open (memory only), shown at once and refreshed in place.
-    private var all: [Folder] = []
+    /// Cached lists from the last open, per app (memory only), shown at once and refreshed in place.
+    private var cache: [String: [Folder]] = [:]
+    /// The frontmost app's cached list.
+    private var all: [Folder] { cache[profile.key] ?? [] }
     /// Folders matching the current query, in rank order.
     private var shown: [Folder] = []
     /// Whether a fetch has finished since the panel opened.
@@ -31,11 +34,13 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
     /// Whether the panel is on screen.
     var isOpen: Bool { panel?.isVisible ?? false }
 
-    /// `window` is the Notes main window frame in AX coordinates.
-    func open(app: AXUIElement, window: CGRect) {
+    /// `window` is the app's main window frame in AX coordinates.
+    func open(app: AXUIElement, window: CGRect, profile: AppProfile) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         self.app = app
+        self.profile = profile
+        field.placeholderString = "Jump to \(profile.containerNoun)"
         savedFocus = AX.element(app, kAXFocusedUIElementAttribute)
         field.stringValue = ""
         loaded = false
@@ -50,18 +55,18 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
         panel.makeFirstResponder(field)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] in self?.handle($0) ?? $0 }
 
-        FolderSource.load { [weak self] result in
-            guard let self else { return }
+        FolderSource.load(profile) { [weak self] result in
+            guard let self, self.profile.key == profile.key else { return }
             switch result {
             case .success(let folders):
-                self.all = folders
+                self.cache[profile.key] = folders
                 self.failure = nil
                 Log.v("folders: \(folders.count) loaded")
             case .failure(.notAuthorized):
-                self.failure = "Allow NotesNav to control Notes: System Settings → Privacy & Security → Automation."
+                self.failure = "Allow NotesNav to control \(profile.name): System Settings → Privacy & Security → Automation."
                 Log.v("folders: Automation permission missing")
             case .failure(.other(let msg)):
-                self.failure = "Could not read folders (\(msg))."
+                self.failure = "Could not read \(profile.containerNoun)s (\(msg))."
                 Log.v("folders: \(msg)")
             }
             self.loaded = true
@@ -69,7 +74,7 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
         }
     }
 
-    /// Closes the panel. With `restoreFocus`, gives keyboard focus back to the Notes element that had it.
+    /// Closes the panel. With `restoreFocus`, gives keyboard focus back to the element that had it.
     func close(restoreFocus: Bool) {
         guard isOpen else { return }
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -87,8 +92,9 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
         table.reloadData()
         if !shown.isEmpty { table.selectRowIndexes([0], byExtendingSelection: false); table.scrollRowToVisible(0) }
         // A failure only matters when there is no cached list to show.
-        status.stringValue = !all.isEmpty ? (shown.isEmpty ? "No folders found" : "")
-            : (failure ?? (loaded ? "No folders found" : "Loading folders…"))
+        let none = "No \(profile.containerNoun)s found"
+        status.stringValue = !all.isEmpty ? (shown.isEmpty ? none : "")
+            : (failure ?? (loaded ? none : "Loading \(profile.containerNoun)s…"))
     }
 
     /// Moves the highlight by `delta` rows, clamped to the list.
@@ -99,16 +105,19 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
         table.scrollRowToVisible(row)
     }
 
-    /// Opens the highlighted folder in Notes, then focuses the note list with a note selected.
+    /// Opens the highlighted folder or list, then focuses the item list with an item selected.
     @objc private func pick() {
         let row = table.selectedRow
-        guard row >= 0, row < shown.count, let app else { return }  // "No folders found": Enter does nothing
+        guard row >= 0, row < shown.count, let app else { return }  // nothing found: Enter does nothing
         let id = shown[row].id
         close(restoreFocus: false)
-        FolderSource.show(id: id) { result in
+        let profile = self.profile
+        let gen = Actions.generation  // keys pressed while the script runs also cancel the follow-up
+        FolderSource.show(profile, id: id) { result in
             if case .failure(let f) = result { Log.v("folders: show failed: \(f)"); return }
-            // Let Notes load the folder's notes, then focus the list with a note selected.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Actions.perform(.focus(.list), app: app) }
+            // Let the app load the items, then focus the list with an item selected, unless the user
+            // did something meanwhile or switched apps.
+            Actions.later(0.3, app: app, profile: profile, since: gen) { Actions.perform(.focus(.list), app: app, profile: profile) }
         }
     }
 
@@ -171,7 +180,6 @@ final class FolderSwitcher: NSObject, NSWindowDelegate, NSTableViewDataSource, N
         p.isReleasedWhenClosed = false
         p.delegate = self
 
-        field.placeholderString = "Jump to folder"
         field.font = .systemFont(ofSize: 18)
         field.isBordered = false
         field.drawsBackground = false

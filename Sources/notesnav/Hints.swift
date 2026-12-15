@@ -1,8 +1,8 @@
 import AppKit
 import ApplicationServices
 
-/// Vimium-style hint labels over the visible folders and notes. Picking one clicks the row,
-/// because setting AXSelectedRows does not make Notes load the folder or note (docs/ax-notes.md).
+/// Vimium-style hint labels over the visible folders and notes (or lists and reminders). Picking one clicks
+/// the row, because setting AXSelectedRows does not make the app load the item (docs/ax-notes.md).
 struct HintTarget {
     let pane: Pane
     let click: CGPoint   // AX coordinates (global, top-left origin)
@@ -13,24 +13,34 @@ struct HintTarget {
 let hintChars = Array("sadfjklewcmpgh")
 
 /// Prefix-free labels: single letters when they suffice, otherwise all two-letter labels. Pure.
-func hintLabels(count: Int) -> [String] {
-    if count <= hintChars.count { return hintChars.prefix(count).map(String.init) }
-    let pairs = hintChars.flatMap { a in hintChars.map { b in String([a, b]) } }
-    return Array(pairs.prefix(count))  // shortcut: 196 max; more visible rows than that get no label
+func hintLabels(count: Int, chars: [Character] = hintChars) -> [String] {
+    if count <= chars.count { return chars.prefix(count).map(String.init) }
+    let pairs = chars.flatMap { a in chars.map { b in String([a, b]) } }
+    return Array(pairs.prefix(count))  // shortcut: chars² max (196); more visible rows than that get no label
 }
 
-/// Visible rows of the sidebar and the note list, clipped to their scroll areas.
-/// Reads AXVisibleRows only, never all rows.
-func hintTargets(panes: Panes) -> [HintTarget] {
+/// Visible rows of the sidebar and the list, clipped to their scroll areas. Reads AXVisibleRows only,
+/// never all rows. With `sidebarHasButtonGrid`, a sidebar row holding a grid of buttons (Reminders'
+/// smart lists) gets one label per button.
+func hintTargets(panes: Panes, profile: AppProfile) -> [HintTarget] {
     var out: [HintTarget] = []
     for pane in [Pane.sidebar, .list] {
         guard let el = panes.elements[pane], let area = panes.scrollAreas[pane].flatMap(AX.frame),
               let rows = AX.attr(el, kAXVisibleRowsAttribute) as? [AXUIElement] else { continue }
         for row in rows {
+            if pane == .sidebar, profile.sidebarHasButtonGrid, let grid = AX.descendant(row, role: "AXGrid", depth: 3) {
+                for b in AX.children(grid) where AX.role(b) == kAXButtonRole {
+                    guard let f = AX.frame(b)?.intersection(area), !f.isNull, f.height >= 10 else { continue }
+                    out.append(HintTarget(pane: pane, click: CGPoint(x: f.midX, y: f.midY),
+                                          label: CGPoint(x: f.minX + 4, y: f.minY + 4)))
+                }
+                continue
+            }
             guard let r = AX.frame(row) else { continue }
             let v = r.intersection(area)
             guard !v.isNull, v.height >= 10 else { continue }
-            out.append(HintTarget(pane: pane, click: CGPoint(x: v.midX, y: v.midY),
+            let x = profile.hintClickAtLeft ? v.minX + 6 : v.midX
+            out.append(HintTarget(pane: pane, click: CGPoint(x: x, y: v.midY),
                                   label: CGPoint(x: v.minX + 6, y: v.midY - 9)))
         }
     }
@@ -103,10 +113,10 @@ enum HintStep: Equatable {
 }
 
 /// One key while hints are shown. Pure. Esc or a key that matches no label cancels; Delete undoes a letter.
-func hintStep(labels: [String], typed: String, char: String) -> HintStep {
+func hintStep(labels: [String], typed: String, char: String, chars: [Character] = hintChars) -> HintStep {
     if char == "\u{7f}" { return typed.isEmpty ? .cancel : .narrow(String(typed.dropLast())) }
     let c = char.lowercased()
-    guard c.count == 1, let ch = c.first, hintChars.contains(ch) else { return .cancel }
+    guard c.count == 1, let ch = c.first, chars.contains(ch) else { return .cancel }
     let t = typed + c
     if let i = labels.firstIndex(of: t) { return .pick(i) }
     return labels.contains { $0.hasPrefix(t) } ? .narrow(t) : .cancel

@@ -4,10 +4,17 @@ import Foundation
 enum Action: Equatable {
     case focus(Pane)
     case next, previous, first, last
-    case newNote, search
+    case sidebarNext, sidebarPrevious, sidebarFirst, sidebarLast  // move the sidebar, then focus the list
+    case newItem, search
     case firstSearchResult  // focus the list and select its first item
     case showHints          // label visible folders and notes; handled by AppDelegate
+    case editItem           // Reminders: edit the selected reminder's title
+    case toggleCompleted    // Reminders: mark the selected reminder done or not done
+    case toggleFlag         // Reminders: flag or unflag the selected reminder (ff)
 }
+
+/// One keymap entry: the keys (a key can be a sequence such as "gg"), where it applies, and what it does.
+typealias Binding = (keys: Set<String>, when: KeyContext, action: Action)
 
 /// Where a binding applies.
 enum KeyContext {
@@ -31,30 +38,16 @@ enum KeyContext {
 /// The character the Esc key produces.
 let esc = "\u{1b}"
 
-/// The whole keymap. Keys are matched by the character they produce, not by key code,
-/// so they work on any keyboard layout. A key can be a sequence ("gg"). First match wins.
-let keymap: [(keys: Set<String>, when: KeyContext, action: Action)] = [
-    ([esc],                   .typing,                 .focus(.list)),
-    ([esc],                   .searching,              .firstSearchResult),
-    (["h"],                   .navigatingIn(.list),    .focus(.sidebar)),
-    (["l"],                   .navigatingIn(.sidebar), .focus(.list)),
-    (["l", "i", "\r", "\u{3}"], .navigatingIn(.list),  .focus(.editor)),  // \r Return, \u{3} keypad Enter
-    (["1"],                   .navigating,             .focus(.sidebar)),
-    (["2"],                   .navigating,             .focus(.list)),
-    (["3"],                   .navigating,             .focus(.editor)),
-    (["j"],                   .navigating,             .next),
-    (["k"],                   .navigating,             .previous),
-    (["gg"],                  .navigating,             .first),
-    (["G"],                   .navigating,             .last),
-    (["o"],                   .navigating,             .newNote),
-    (["/"],                   .navigating,             .search),
-    (["f"],                   .navigating,             .showHints),
-]
+/// Whether holding the key down may repeat this action. Only movement repeats: a held x or Cmd-Return
+/// would toggle a reminder an unpredictable number of times, a held f would read as ff.
+func allowsRepeat(_ a: Action) -> Bool {
+    [.next, .previous, .sidebarNext, .sidebarPrevious].contains(a)
+}
 
 /// How long a started sequence such as the first "g" of "gg" waits for its next key.
 let sequenceTimeout: TimeInterval = 1.0
 
-/// What the event tap does with a key: hand it to Notes, drop it, or drop it and run an action.
+/// What the event tap does with a key: hand it to the app, drop it, or drop it and run an action.
 enum Decision: Equatable {
     case pass
     case swallow
@@ -63,8 +56,9 @@ enum Decision: Equatable {
 
 /// What to do with a key, given the state and any pending sequence prefix. Pure.
 /// Returns the new pending prefix ("" = none). Any key that doesn't continue a sequence clears it.
-/// Cmd / Ctrl are filtered out before this.
-func decide(char: String, state: NavState, pending: String = "") -> (Decision, pending: String) {
+/// Cmd / Ctrl are filtered out before this. `keymap` is the frontmost app's (AppProfile.keymap).
+func decide(char: String, state: NavState, pending: String = "",
+            keymap: [Binding] = notesKeymap) -> (Decision, pending: String) {
     // Empty = dead key (e.g. ^ on German layouts); it would otherwise prefix-match every sequence.
     if state == .inactive || char.isEmpty { return (.pass, "") }
     func bound(_ k: String) -> Action? { keymap.first { $0.keys.contains(k) && $0.when.matches(state) }?.action }
@@ -79,7 +73,7 @@ func decide(char: String, state: NavState, pending: String = "") -> (Decision, p
     }
     if let a = bound(char) { return (.act(a), "") }
     if startsSequence(char) { return (.swallow, char) }
-    if case .navigating = state, isPrintable(char) { return (.swallow, "") }  // block Notes' type-to-select
+    if case .navigating = state, isPrintable(char) { return (.swallow, "") }  // block the app's type-to-select
     return (.pass, "")
 }
 

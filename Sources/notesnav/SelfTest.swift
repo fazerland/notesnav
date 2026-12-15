@@ -8,18 +8,20 @@ func selftest() -> Int32 {
     }
 
     // state
-    check(deriveState(focusedRole: "AXTextArea", pane: .editor, isPaneElement: true) == .typing, "editor is typing")
-    check(deriveState(focusedRole: "AXCell", pane: .editor, isPaneElement: false) == .typing, "table in a note is typing")
-    check(deriveState(focusedRole: "AXTable", pane: .list, isPaneElement: true) == .navigating(.list), "list navigates")
-    check(deriveState(focusedRole: "AXRow", pane: .sidebar, isPaneElement: false) == .navigating(.sidebar), "row navigates")
-    check(deriveState(focusedRole: "AXTextField", pane: .sidebar, isPaneElement: false) == .inactive, "folder rename inactive")
-    check(deriveState(focusedRole: "AXTextField", pane: nil, isPaneElement: false) == .inactive, "outside panes inactive")
+    check(deriveState(focusedRole: "AXTextArea", pane: .editor) == .typing(.editor), "editor is typing")
+    check(deriveState(focusedRole: "AXCell", pane: .editor) == .typing(.editor), "table in a note is typing")
+    check(deriveState(focusedRole: "AXTable", pane: .list) == .navigating(.list), "list navigates")
+    check(deriveState(focusedRole: "AXRow", pane: .sidebar) == .navigating(.sidebar), "row navigates")
+    check(deriveState(focusedRole: "AXButton", pane: .sidebar) == .navigating(.sidebar), "smart-list button navigates")
+    check(deriveState(focusedRole: "AXTextField", pane: .sidebar) == .inactive, "folder rename inactive")
+    check(deriveState(focusedRole: "AXTextField", pane: .list) == .typing(.list), "editing a reminder is typing")
+    check(deriveState(focusedRole: "AXTextField", pane: nil) == .inactive, "outside panes inactive")
 
     func d(char: String, state: NavState) -> Decision { decide(char: char, state: state).0 }
 
     // keymap
-    check(d(char: esc, state: .typing) == .act(.focus(.list)), "Esc in editor focuses list")
-    for c in ["h", "j", "l", "1", "\r", "\t", "ö"] { check(d(char: c, state: .typing) == .pass, "typing passes \(c.debugDescription)") }
+    check(d(char: esc, state: .typing(.editor)) == .act(.focus(.list)), "Esc in editor focuses list")
+    for c in ["h", "j", "l", "1", "\r", "\t", "ö"] { check(d(char: c, state: .typing(.editor)) == .pass, "typing passes \(c.debugDescription)") }
     check(d(char: "h", state: .navigating(.list)) == .act(.focus(.sidebar)), "h in list")
     check(d(char: "l", state: .navigating(.sidebar)) == .act(.focus(.list)), "l in sidebar")
     check(d(char: "l", state: .navigating(.list)) == .act(.focus(.editor)), "l in list")
@@ -41,20 +43,26 @@ func selftest() -> Int32 {
 
     // movement and actions
     check(d(char: "j", state: .navigating(.list)) == .act(.next), "j")
-    check(d(char: "k", state: .navigating(.sidebar)) == .act(.previous), "k")
+    check(d(char: "k", state: .navigating(.list)) == .act(.previous), "k")
+    check(d(char: "j", state: .navigating(.sidebar)) == .act(.sidebarNext), "j in sidebar opens and goes to list")
+    check(d(char: "G", state: .navigating(.sidebar)) == .act(.sidebarLast), "G in sidebar")
+    check(decide(char: "g", state: .navigating(.sidebar), pending: "g") == (.act(.sidebarFirst), ""), "gg in sidebar")
     check(d(char: "G", state: .navigating(.list)) == .act(.last), "G")
-    check(d(char: "o", state: .navigating(.sidebar)) == .act(.newNote), "o")
+    check(d(char: "J", state: .navigating(.list)) == .act(.sidebarNext), "J moves the sidebar")
+    check(d(char: "K", state: .navigating(.sidebar)) == .act(.sidebarPrevious), "K moves the sidebar")
+    check(d(char: "J", state: .typing(.editor)) == .pass, "J while typing passes")
+    check(d(char: "o", state: .navigating(.sidebar)) == .act(.newItem), "o")
     check(d(char: "/", state: .navigating(.list)) == .act(.search), "/")
-    check(d(char: "j", state: .typing) == .pass, "j while typing passes")
+    check(d(char: "j", state: .typing(.editor)) == .pass, "j while typing passes")
 
     // search field
-    check(deriveState(focusedRole: "AXTextField", pane: nil, isPaneElement: false, isSearchField: true) == .searching, "search field state")
+    check(deriveState(focusedRole: "AXTextField", pane: nil, isSearchField: true) == .searching, "search field state")
     check(d(char: esc, state: .searching) == .act(.firstSearchResult), "Esc in search -> first result")
     for c in ["a", "j", "/", "\r"] { check(d(char: c, state: .searching) == .pass, "search passes \(c.debugDescription)") }
 
     // hints
     check(d(char: "f", state: .navigating(.list)) == .act(.showHints), "f shows hints")
-    check(d(char: "f", state: .typing) == .pass, "f while typing passes")
+    check(d(char: "f", state: .typing(.editor)) == .pass, "f while typing passes")
     check(hintLabels(count: 0).isEmpty, "no labels")
     check(hintLabels(count: 3) == ["s", "a", "d"], "single labels")
     check(hintLabels(count: 14).allSatisfy { $0.count == 1 }, "14 single labels")
@@ -68,10 +76,16 @@ func selftest() -> Int32 {
     check(hintStep(labels: ["ss", "sa"], typed: "", char: esc) == .cancel, "Esc cancels")
     check(hintStep(labels: ["ss", "sa"], typed: "s", char: "\u{7f}") == .narrow(""), "Delete undoes")
     check(hintStep(labels: ["ss"], typed: "", char: "1") == .cancel, "digit cancels")
+    check(!remindersProfile.hintLetters.contains("f") && notesProfile.hintLetters.contains("f"), "Reminders hints skip f")
+    check(hintLabels(count: 13, chars: remindersProfile.hintLetters).allSatisfy { $0.count == 1 && $0 != "f" }, "13 single labels without f")
+    check(hintStep(labels: ["s"], typed: "", char: "f", chars: remindersProfile.hintLetters) == .cancel, "f is no hint letter in Reminders")
 
     // shortcuts overview
-    let rows = shortcutRows()
-    check(rows.count == keymap.count + 1 && rows.last?.keys == "Cmd-K", "one row per keymap entry, plus Cmd-K")
+    let rows = shortcutRows(notesProfile)
+    check(rows.count == notesKeymap.count + 1 && rows.last?.keys == "Cmd-K", "one row per keymap entry, plus Cmd-K")
+    let rrows = shortcutRows(remindersProfile)
+    check(rrows.count == remindersKeymap.count + 3 && rrows.last?.keys == "Cmd-Return", "Reminders adds Cmd-K, ff and Cmd-Return")
+    check(rrows.contains { $0.keys == "ff" && $0.action == "Flag / unflag" }, "ff listed")
     check(rows.contains { $0.keys == "i  l  Enter  Return" && $0.context == "Note list" }, "key names and order")
     check(rows.first?.keys == "Esc", "Esc named")
 
@@ -103,8 +117,38 @@ func selftest() -> Int32 {
     check(decide(char: "j", state: .navigating(.list), pending: "g") == (.act(.next), ""), "g then j -> next, cleared")
     check(decide(char: "x", state: .navigating(.list), pending: "g") == (.swallow, ""), "g then x -> cleared")
     check(decide(char: "\u{1F}", state: .navigating(.list), pending: "g") == (.pass, ""), "g then arrow -> pass, cleared")
-    check(decide(char: esc, state: .typing, pending: "g") == (.act(.focus(.list)), ""), "stale pending ignored by Esc")
-    check(decide(char: "g", state: .typing) == (.pass, ""), "g while typing passes")
+    check(decide(char: esc, state: .typing(.editor), pending: "g") == (.act(.focus(.list)), ""), "stale pending ignored by Esc")
+    check(decide(char: "g", state: .typing(.editor)) == (.pass, ""), "g while typing passes")
+
+    // Reminders
+    func r(_ c: String, _ s: NavState) -> Decision { decide(char: c, state: s, keymap: remindersKeymap).0 }
+    check(r(esc, .typing(.list)) == .pass, "Esc while editing a reminder goes to Reminders")
+    for c in ["j", "x", "h", "\r"] { check(r(c, .typing(.list)) == .pass, "editing passes \(c.debugDescription)") }
+    check(r("x", .navigating(.list)) == .act(.toggleCompleted), "x toggles done")
+    check(r("x", .navigating(.sidebar)) == .swallow, "x in sidebar does nothing")
+    for c in ["i", "\r", "\u{3}"] { check(r(c, .navigating(.list)) == .act(.editItem), "\(c.debugDescription) edits") }
+    check(r("l", .navigating(.list)) == .swallow, "l in list: nothing to the right")
+    check(r("l", .navigating(.sidebar)) == .act(.focus(.list)), "l in sidebar")
+    check(r("h", .navigating(.list)) == .act(.focus(.sidebar)), "h in list")
+    check(r("3", .navigating(.list)) == .swallow, "no editor pane in Reminders")
+    check(r("o", .navigating(.list)) == .act(.newItem), "o new reminder")
+    check(r("J", .navigating(.list)) == .act(.sidebarNext) && r("K", .navigating(.list)) == .act(.sidebarPrevious), "J/K in Reminders")
+    check(r("J", .typing(.list)) == .pass, "J while editing a reminder passes")
+    check(r(esc, .searching) == .act(.firstSearchResult), "Esc in search")
+    check(decide(char: "g", state: .navigating(.list), pending: "g", keymap: remindersKeymap) == (.act(.first), ""), "gg in Reminders")
+
+    // held keys: only movement repeats
+    check(allowsRepeat(.next) && allowsRepeat(.previous) && allowsRepeat(.sidebarNext), "movement repeats")
+    check(!allowsRepeat(.toggleCompleted) && !allowsRepeat(.toggleFlag) && !allowsRepeat(.showHints)
+          && !allowsRepeat(.newItem) && !allowsRepeat(.focus(.list)), "toggles and actions don't repeat")
+
+    // pane classification
+    let n = notesProfile.classify, rc = remindersProfile.classify
+    check(n("AXOutline", nil, false) == .sidebar && n("AXTable", nil, false) == .list && n("AXTextArea", nil, false) == .editor, "Notes panes")
+    check(n("AXList", "AXCollectionList", false) == .list && n("AXList", nil, false) == nil, "Notes gallery")
+    check(rc("AXOutline", nil, false) == .sidebar && rc("AXOutline", nil, true) == .list, "Reminders: layout area holds the list")
+    check(rc("AXTextArea", nil, false) == nil && rc("AXTable", nil, true) == nil, "Reminders ignores other roles")
+    check(rc("AXList", "AXCollectionList", true) == .list && rc("AXList", nil, true) == nil, "Reminders column view")
 
     print(failures == 0 ? "selftest: all passed" : "selftest: \(failures) failed")
     return failures == 0 ? 0 : 1

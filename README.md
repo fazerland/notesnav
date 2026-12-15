@@ -2,19 +2,19 @@
 
 # NotesNav
 
-NotesNav lets you use Apple Notes on the Mac without the mouse. Vim-style keys move you between the folder sidebar, the note list and the editor, and through folders and notes. One key takes you back to typing. If you know Vimium, the shared keys work the same way.
+NotesNav lets you use Apple Notes and Apple Reminders on the Mac without the mouse. Vim-style keys move you between the sidebar, the list and the editor, and through folders, notes, lists and reminders. One key takes you back to typing. If you know Vimium, the shared keys work the same way.
 
-NotesNav is a small menu-bar app that drives Notes from outside through public macOS APIs. It doesn't modify or inject code into Notes, and it never logs or stores your note titles, note content or folder names.
+NotesNav is a small menu-bar app that drives both apps from outside through public macOS APIs. It doesn't modify or inject code into them. It never logs or stores your note titles, note content, reminders, or folder and list names.
 
 ## Compatibility
 
 | | |
 |---|---|
-| **Tested with** | Apple Notes 4.13, part of macOS 27.2.1, on Apple silicon |
+| **Tested with** | Apple Notes 4.13 and Apple Reminders 7.0, part of macOS 27.2.1, on Apple silicon |
 | **Built for** | macOS 14 or later, Apple silicon and Intel (universal binary) |
 | **Not tested** | macOS 14 to 26, Intel Macs |
 
-NotesNav depends on how the Notes window is built, which Apple can change in any Notes update. If a key stops working after a macOS update, please [open an issue](https://github.com/fazerland/notesnav/issues) with your macOS and Notes versions. To find your Notes version, open Notes, then choose Notes → About Notes.
+NotesNav depends on how the Notes and Reminders windows are built, which Apple can change in any update. If a key stops working after a macOS update, please [open an issue](https://github.com/fazerland/notesnav/issues) with your macOS version and the app's version. To find an app's version, choose *App name* → About *App name* in its menu bar.
 
 ## Install
 
@@ -27,61 +27,87 @@ NotesNav depends on how the Notes window is built, which Apple can change in any
    ```
 
    You need this step because NotesNav isn't notarized by Apple. Without it, macOS shows **"NotesNav" Not Opened** and offers only *Done* and *Move to Bin*. On macOS 27, **Open Anyway** in Privacy & Security doesn't help: it shows the same dialog again. The command skips Gatekeeper's check for NotesNav only. Run it only on a copy you downloaded from this repository.
-4. When macOS asks for **Accessibility**, open the settings, turn **NotesNav** on, and return to Notes. NotesNav starts as soon as it has the permission. A keyboard icon appears in the menu bar.
-5. The first time you press **Cmd-K** in Notes, macOS asks whether NotesNav may control Notes. Click **Allow**. The folder switcher needs this to read your folder list.
+4. When macOS asks for **Accessibility**, open the settings, turn **NotesNav** on, and return to Notes or Reminders. NotesNav starts as soon as it has the permission. A keyboard icon appears in the menu bar.
+5. The first time you press **Cmd-K** in Notes, and again in Reminders, macOS asks whether NotesNav may control that app. Click **Allow**. The switcher needs this to read your folders or lists.
 
 NotesNav doesn't need Input Monitoring.
 
-**Updating:** quit NotesNav, replace the app in Applications, and run the command from step 3 again. macOS links the Accessibility permission to the exact app build. After an update, remove NotesNav from the Accessibility list with the − button, then turn it on again.
+**Updating:** quit NotesNav, replace the app in Applications, and run the command from step 3 again. From version 0.2.0 on, every release is signed with the same certificate, so macOS keeps the Accessibility permission across updates. When you update from 0.1.0, turn NotesNav on again under Accessibility once.
 
 ## How it works
 
-The keys depend on where focus is in Notes. While you type in a note, NotesNav lets every key through except Esc. Esc moves you to the note list, and the keys below take over. Click into a note at any time and you are typing again.
+The keys depend on where focus is. While you type, NotesNav lets every key through, with the exceptions listed below. Click into a note or a reminder at any time and you are typing again.
 
-A thin border in your accent colour marks the pane that has focus. A **NAV** badge shows while you navigate the sidebar or the note list.
+A thin border in your accent colour marks the pane that has focus. A **NAV** badge shows while you navigate the sidebar or the list.
+
+The sidebar is a place to pass through, not to stay. Moving in the sidebar opens that folder or list and puts you in its items straight away. From the list, `J` and `K` switch to the next or previous folder or list without leaving the list.
+
+### Keys in both apps
+
+| Key | Where | What it does |
+|---|---|---|
+| `j` / `k` | List | Next / previous note or reminder. A note opens as you move |
+| `gg` / `G` | List | First / last item |
+| `J` / `K` | Sidebar or list | Next / previous folder or list, then its items |
+| `j` / `k`, `gg` / `G` | Sidebar | Move the sidebar, then go to the items |
+| `h` | List | Go to the sidebar |
+| `l` | Sidebar | Go to the list |
+| `1` / `2` | Sidebar or list | Jump to sidebar / list. `1` also shows a hidden sidebar |
+| `o` | Sidebar or list | New note or reminder |
+| `/` | Sidebar or list | Search |
+| `Esc` | In the search field | Go to the first search result |
+| `f` | Sidebar or list | Letter hints on every visible folder, list, note and reminder |
+| `Cmd-K` | Anywhere in the main window | Switcher for folders (Notes) or lists (Reminders) |
+
+### Notes only
 
 | Key | Where | What it does |
 |---|---|---|
 | `Esc` | In a note | Go to the note list, with that note selected |
-| `Esc` | In the search field | Go to the first search result |
-| `h` | Note list | Go to the sidebar |
-| `l` | Sidebar | Go to the note list |
 | `l`, `i`, `Return` | Note list | Back into the note |
-| `1` / `2` / `3` | Sidebar or list | Jump to sidebar / list / editor. `1` also shows a hidden sidebar |
-| `j` / `k` | Sidebar or list | Next / previous folder or note. The note opens as you move |
-| `gg` / `G` | Sidebar or list | First / last item |
-| `o` | Sidebar or list | New note |
-| `/` | Sidebar or list | Search notes |
-| `f` | Sidebar or list | Letter hints on every visible folder and note |
-| `Cmd-K` | Anywhere in the main window | Folder switcher |
-
-All shortcuts are also listed in the menu-bar icon → **Keyboard Shortcuts…**.
-
-NotesNav matches keys by the character they type, so they work on any keyboard layout, including German. Keys with Cmd held always go to Notes, with one exception: Cmd-K. In the sidebar and note list, other letter keys do nothing. That stops Notes from jumping to an item when you mistype a key.
+| `3` | Sidebar or list | Jump to the editor |
 
 When you enter a different note, the cursor goes to the end of the note. When you return to the note you just left, the cursor stays where it was.
 
+### Reminders only
+
+| Key | Where | What it does |
+|---|---|---|
+| `i`, `Return` | Reminder list | Edit the selected reminder, cursor at the end |
+| `x` | Reminder list | Mark done / not done |
+| `Cmd-Return` | Reminder list, or while editing | Mark done / not done |
+| `ff` | Reminder list | Flag / unflag |
+
+While you edit a reminder, every key goes to Reminders, including Esc, which ends editing.
+
+All shortcuts are also listed in the menu-bar icon → **Keyboard Shortcuts…**.
+
+NotesNav matches keys by the character they type, so they work on any keyboard layout, including German. Caps Lock doesn't count: only Shift makes `J`, `K` or `G`. Keys with Cmd held go to the app, except Cmd-K and, in Reminders, Cmd-Return. In the sidebar and list, other letter keys do nothing. That stops the app from jumping to an item when you mistype a key. If you hold a key down, only movement repeats. Holding `x`, `ff` or Cmd-Return changes a reminder exactly once.
+
 ### Letter hints (`f`)
 
-Press `f` and a yellow label appears on every visible folder and note. Type a label to pick it. A note opens with the cursor at the end, and a folder opens its notes. Delete removes the last letter. Esc, or any letter that matches no label, cancels.
+Press `f` and a yellow label appears on every visible folder, list, note and reminder, including Reminders' smart lists (Today, Scheduled and so on). Type a label to pick it. A folder or list opens with focus in its items. A note opens with the cursor at the end. A reminder gets selected. Delete removes the last letter. Esc, or any letter that matches no label, cancels.
 
-### Folder switcher (`Cmd-K`)
+In Reminders, `f` pressed twice is `ff` (flag), so Reminders' hints never use the letter f.
 
-Cmd-K opens a search panel over the Notes window. The panel lists all your folders, including nested folders that are collapsed in the sidebar. Type to filter. Matching ignores case and accents, so "ubung" finds "Übung". Names that start with your text come first. Each row shows the folder's parent path and account in grey, so you can tell apart folders with the same name.
+### Switcher (`Cmd-K`)
 
-Up/Down, Ctrl-N/Ctrl-P or Ctrl-J/Ctrl-K move the highlight. Return opens the folder and puts you in its note list, ready for `j` and `k`. Esc, Cmd-K again, or a click outside the panel closes it.
+Cmd-K opens a search panel over the window. In Notes it lists all your folders, including nested folders that are collapsed in the sidebar. In Reminders it lists your lists. Type to filter. Matching ignores case and accents, so "ubung" finds "Übung". Names that start with your text come first. Each row shows the parent path (Notes) and the account in grey, so you can tell apart folders with the same name.
 
-Cmd-K is normally Notes' shortcut for **Add Link**. While NotesNav runs, use Edit → Add Link instead.
+Up/Down, Ctrl-N/Ctrl-P or Ctrl-J/Ctrl-K move the highlight. Return opens the folder or list and puts you in its items, ready for `j` and `k`. Esc, Cmd-K again, or a click outside the panel closes it.
+
+Cmd-K is normally **Add Link** in Notes and **This Weekend** (due date) in Reminders. While NotesNav runs, use the Edit menu for those.
 
 ### Menu-bar icon
 
+- **Active in: Notes / Reminders** switches NotesNav on or off for each app. The choice is kept across restarts.
 - **Pause / Resume** stops and restarts all key handling.
-- **Keyboard Shortcuts…** shows every key.
+- **Keyboard Shortcuts…** shows every key, per app.
 - **Quit NotesNav** stops the app.
 
 ## Privacy
 
-NotesNav needs two permissions. **Accessibility** lets it see where focus is in Notes and move it. **Automation** lets the folder switcher read your folder list from Notes. NotesNav keeps folder names in memory while it runs. It never writes note titles, note content or folder names to disk or to a log, and it makes no network connections.
+NotesNav needs two permissions. **Accessibility** lets it see where focus is and move it. **Automation** lets the switcher read your folders and lists. NotesNav keeps folder and list names in memory while it runs. It never writes note titles, note content, reminders, or folder and list names to disk or to a log, and it makes no network connections. The only thing it stores is the on/off choice per app.
 
 ## Uninstall
 
@@ -92,17 +118,19 @@ NotesNav needs two permissions. **Accessibility** lets it see where focus is in 
    ```sh
    tccutil reset Accessibility dev.notesnav.NotesNav
    tccutil reset AppleEvents dev.notesnav.NotesNav
+   defaults delete dev.notesnav.NotesNav     # the per-app on/off choice
    ```
-
-NotesNav stores no settings or files anywhere else.
 
 ## Known limits
 
-- **Gallery view** (for example the Quick Notes folder) is partly supported. Moving between panes and `j`/`k` work. `l` and Return open the selected note. Hints label only the sidebar there.
+- **Reminders column view** (View → as Columns) is not supported for moving through cards. The sidebar keys still work there.
+- **Notes gallery view** (for example the Quick Notes folder) is partly supported. Moving between panes and `j`/`k` work. `l` and Return open the selected note. Hints label only the sidebar there.
+- **`J` / `K` while typing:** in a note, or while editing a reminder, `J` and `K` type capital letters. Press Esc first.
+- **Hidden sidebar:** `J` and `K` do nothing while the sidebar is hidden. `1` shows it.
 - **Dividers:** if you drag the divider between panes, the border moves only at your next key or click.
 - **Input methods:** while an input method such as Japanese or Pinyin is selected, Esc in a note goes to Notes. That keeps text composition working.
-- **Folder order:** the folder switcher sorts folders by name, which matches the sidebar's default order but not a custom one.
-- **Separate note windows:** NotesNav works only in the main Notes window. In a note opened in its own window, all keys go to Notes.
+- **Folder order:** the switcher sorts folders and lists by name, which matches the sidebar's default order but not a custom one. Reminders' list groups don't appear.
+- **Separate windows:** NotesNav works only in the main window. In a note opened in its own window, all keys go to Notes.
 
 ## Build from source
 
@@ -111,27 +139,28 @@ You need macOS 14 or later and Xcode or the Xcode Command Line Tools (Swift 6).
 ```sh
 git clone https://github.com/fazerland/notesnav.git
 cd notesnav
-scripts/build-app.sh        # builds and signs dist/NotesNav.app
-open dist/NotesNav.app
+scripts/make-signing-identity.sh   # once per Mac: a local signing certificate
+scripts/install.sh                 # build, replace /Applications/NotesNav.app, start it
 ```
 
-`build-app.sh` signs the app with the first code-signing identity in your keychain. Without one, it signs the app ad hoc. An ad-hoc signature changes with every build, so you must grant Accessibility again after each rebuild.
+`make-signing-identity.sh` creates a self-signed code-signing certificate, **NotesNav Local Signing**, in your login keychain. Only `codesign` may use its key. `build-app.sh` signs with it, so the signature stays the same across rebuilds and macOS keeps the permissions. After the first install, `install.sh` is the whole update loop. Without the certificate, the app is signed ad hoc, and you must grant Accessibility again after each rebuild. The script's header explains how to remove the certificate.
 
-For development, run the binary from Terminal. The permission then belongs to Terminal, so rebuilds don't reset it:
+For development, run the binary from Terminal. The permissions then belong to Terminal, so rebuilds don't reset them. Quit the installed NotesNav first, or both handle every key.
 
 ```sh
 swift build
-.build/debug/notesnav --verbose      # run, and log each key, state and action
-.build/debug/notesnav selftest       # check the key, state, hint and folder-search logic
+.build/debug/notesnav --verbose                    # run, and log each key, state and action
+.build/debug/notesnav selftest                     # check the key, state, hint and search logic
+.build/debug/notesnav axdump --app reminders       # print an app's window structure (no text)
 ```
 
 ## Documentation
 
-- [Architecture](docs/architecture.md): how NotesNav works, the design decisions, and how to add a key or publish a release.
-- [Notes Accessibility findings](docs/ax-notes.md): what NotesNav measured about the Notes window, and the design choices based on it.
+- [Architecture](docs/architecture.md): how NotesNav works, the design decisions, and how to add a key, an app, or publish a release.
+- [Accessibility findings](docs/ax-notes.md): what NotesNav measured about the Notes and Reminders windows, and the design choices based on it.
 
 ## License and trademarks
 
 NotesNav is released under the [MIT License](LICENSE).
 
-Apple Notes is a trademark of Apple Inc. NotesNav is an independent project and is not affiliated with or endorsed by Apple. The app icon combines the Apple Notes icon with a Vim-style "V".
+Apple Notes and Apple Reminders are trademarks of Apple Inc. NotesNav is an independent project and is not affiliated with or endorsed by Apple. The app icon combines the Apple Notes icon with the "V" from the Vim logo.

@@ -1,15 +1,12 @@
 import ApplicationServices
 import AppKit
 
-/// Bundle identifier of Apple Notes; NotesNav only acts while this app is frontmost.
-let notesBundleID = "com.apple.Notes"
-
 /// Thin helpers over the Accessibility C API. Reads return nil on any error, so callers treat
 /// a slow or unresponsive Notes as "nothing there" and pass keys through.
 enum AX {
-    /// The Notes application element, with a messaging timeout so a stalled Notes can't block NotesNav. Nil if Notes isn't running.
-    static func notesApp(timeout: Float = 0.25) -> AXUIElement? {
-        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: notesBundleID).first
+    /// The running app's element, with a messaging timeout so a stalled app can't block NotesNav. Nil if it isn't running.
+    static func appElement(bundleID: String, timeout: Float = 0.25) -> AXUIElement? {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
         else { return nil }
         let el = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(el, timeout)
@@ -52,6 +49,27 @@ enum AX {
         let err = AXUIElementSetAttributeValue(el, name as CFString, value)
         if err != .success { Log.v("AX error \(err.rawValue) setting \(name)") }
         return err == .success
+    }
+
+    /// The first descendant with this role, searching breadth-first up to `depth` levels down.
+    static func descendant(_ el: AXUIElement, role: String, depth: Int) -> AXUIElement? {
+        var level = [el]
+        for _ in 0..<depth {
+            level = level.flatMap(children)
+            if let hit = level.first(where: { AX.role($0) == role }) { return hit }
+        }
+        return nil
+    }
+
+    /// The nearest ancestor (or `el` itself) with this role, up to `depth` levels up.
+    static func ancestor(_ el: AXUIElement, role: String, depth: Int) -> AXUIElement? {
+        var cur: AXUIElement? = el
+        for _ in 0...depth {
+            guard let c = cur else { return nil }
+            if AX.role(c) == role { return c }
+            cur = parent(c)
+        }
+        return nil
     }
 
     /// Position and size in AX coordinates: global, top-left origin of the primary screen.
